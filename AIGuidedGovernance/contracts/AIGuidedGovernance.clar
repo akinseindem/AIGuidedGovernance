@@ -296,4 +296,65 @@
     (ok (default-to { balance: u0 } (map-get? token-balances { holder: holder })))
 )
 
+;; Advanced AI-powered voting recommendation engine with multi-factor analysis
+;; This function combines multiple AI metrics to provide a comprehensive voting recommendation
+;; It analyzes risk, impact, feasibility, community alignment, and historical voting patterns
+(define-public (get-ai-voting-recommendation
+    (proposal-id uint)
+    (voter principal)
+    (consider-reputation bool)
+    (risk-tolerance uint))
+    (let
+        (
+            (proposal (unwrap! (map-get? proposals { proposal-id: proposal-id }) err-not-found))
+            (ai-data (unwrap! (map-get? ai-analysis { proposal-id: proposal-id }) err-not-found))
+            (voter-rep (default-to { total-votes: u0, accurate-votes: u0, reputation-score: u100 }
+                (map-get? voter-reputation { voter: voter })))
+            
+            ;; Calculate weighted scores based on AI analysis
+            (risk-factor (if (> (get risk-score ai-data) risk-tolerance) u0 u25))
+            (impact-factor (/ (get impact-score ai-data) u4))
+            (feasibility-factor (/ (get feasibility-score ai-data) u4))
+            (alignment-factor (/ (get community-alignment ai-data) u4))
+            
+            ;; Combine all factors into a composite score
+            (composite-score (+ risk-factor (+ impact-factor (+ feasibility-factor alignment-factor))))
+            
+            ;; Adjust for AI confidence level
+            (confidence-adjusted-score (/ (* composite-score (get ai-confidence proposal)) u100))
+            
+            ;; Factor in voter's historical accuracy if requested
+            (final-score (if consider-reputation
+                (/ (* confidence-adjusted-score (get reputation-score voter-rep)) u100)
+                confidence-adjusted-score))
+            
+            ;; Determine recommendation threshold (>60 = vote for, <40 = vote against, else abstain)
+            (recommendation (if (> final-score u60)
+                "VOTE-FOR"
+                (if (< final-score u40)
+                    "VOTE-AGAINST"
+                    "ABSTAIN")))
+            
+            ;; Calculate suggested vote weight based on confidence
+            (suggested-weight (if (> (get ai-confidence proposal) u80)
+                u10
+                (if (> (get ai-confidence proposal) u60)
+                    u5
+                    u3)))
+        )
+        (ok {
+            recommendation: recommendation,
+            confidence-score: final-score,
+            suggested-vote-weight: suggested-weight,
+            risk-assessment: (get risk-score ai-data),
+            impact-potential: (get impact-score ai-data),
+            feasibility-rating: (get feasibility-score ai-data),
+            community-alignment: (get community-alignment ai-data),
+            voter-reputation-bonus: (if consider-reputation (get reputation-score voter-rep) u0),
+            ai-sentiment: (get ai-sentiment-score proposal),
+            tokens-required: (calculate-quadratic-cost suggested-weight)
+        })
+    )
+)
+
 
